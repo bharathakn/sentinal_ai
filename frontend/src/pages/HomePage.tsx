@@ -4,6 +4,7 @@ import { ApiError, api } from "../lib/api";
 import { relativeTime } from "../lib/format";
 import { STAGES, type DemoInfo, type Run } from "../lib/run";
 import { navigate } from "../lib/router";
+import { markRunStarted } from "../lib/useRunProgress";
 
 const MAX_BYTES = 8 * 1024 * 1024; // the server enforces the same limit
 
@@ -49,6 +50,7 @@ export function HomePage() {
     setError(null);
     try {
       const run = kind === "demo" ? await api.startDemoRun(top, true) : await api.startUploadRun(file!, top, allowAi);
+      markRunStarted(run.run_id);
       navigate(`/runs/${run.run_id}`);
     } catch (e) {
       setError(e instanceof ApiError

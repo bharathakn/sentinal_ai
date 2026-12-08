@@ -1,8 +1,42 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
-import { deriveRun, type Run, type RunEvent } from "./run";
+import { prefersReducedMotion } from "./motion";
+import { deriveRun, runStageProgress, STAGES, type LiveRun, type Run, type RunEvent } from "./run";
 
 const TERMINAL = ["COMPLETED", "FAILED"];
+const SCENE_HOLD_MS = [1600, 1800, 2800, 2200, 2200];
+const scenePositions = new Map<string, number>();
+
+export function markRunStarted(runId: string) {
+  scenePositions.set(runId, 0);
+}
+
+/** Give each finished scene time to play once, even when several phases arrive in one poll. */
+export function useRunScenes(runId: string, run: LiveRun, failed: boolean) {
+  const [position, setPosition] = useState(() => scenePositions.get(runId) ?? null);
+  // Opening a finished run goes straight to its report. A run opened live starts at Detect.
+  const stage = position ?? (run.phase === "investigating" ? 0 : null);
+  const showing = !failed && run.cases.length > 0 && stage !== null && stage < STAGES.length;
+  const states = STAGES.map((_, i) => runStageProgress(run, i).state);
+  const settled = showing && states[stage] !== "running";
+
+  useEffect(() => {
+    if (!showing) return;
+    if (position === null) {
+      scenePositions.set(runId, stage);
+      setPosition(stage);
+      return;
+    }
+    if (!settled) return;
+    const timer = window.setTimeout(() => {
+      scenePositions.set(runId, stage + 1);
+      setPosition(stage + 1);
+    }, prefersReducedMotion() ? 0 : SCENE_HOLD_MS[stage]);
+    return () => window.clearTimeout(timer);
+  }, [position, runId, settled, showing, stage]);
+
+  return { stage: showing ? stage : null, states };
+}
 
 /** Polls a run's event log and displays the latest available state. */
 export function useRunProgress(runId: string) {
