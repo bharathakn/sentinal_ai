@@ -30,7 +30,7 @@ See `docs/plans/ROADMAP.md` for the plan and the reasons it changed.
 ## Current Objective
 
 Phase 15: the dashboard was redesigned at the project owner's request
-(upload or demo → five live animated agents → final report → resolve) and
+(upload or demo → five phases tracked once per run → final report → resolve) and
 awaits their review on localhost. Nothing is deployed. Fixed 2026-11-22: the
 alert-endpoint graph write and Agent 3's cycle limit. The rehearsal under
 Render Free limits passed on 2026-11-22; the project owner deploys with the

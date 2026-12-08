@@ -1,5 +1,5 @@
 // A dataset run is an append-only log of real agent events. The live view is a pure
-// function of "the events shown so far"; the player only paces when each one is shown.
+// function of the events received so far.
 import type { CaseSummary, NetworkView } from "./types";
 
 export interface DatasetInfo {
@@ -252,26 +252,16 @@ export function currentStage(c: LiveCase): number {
   return 0;
 }
 
-// [first case, each later case], in ms. Five cases come to about 40 seconds in all.
-const HOLD_MS: Record<string, [number, number]> = {
-  anomaly_detector: [1600, 520], evidence_gatherer: [1800, 520], network_analyser: [2800, 1000],
-  risk_assessor: [2200, 750], explanation_generator: [2200, 560], output_validator: [1900, 650],
-};
+/** A phase stays open until every selected transaction has finished or skipped its steps. */
+export function runStageProgress(run: LiveRun, index: number): { state: StageState; finished: number } {
+  const finished = run.cases.filter((c) => c.done || STAGES[index].nodes.every((node) => {
+    const state = c.steps[node]?.state;
+    return state === "done" || state === "error";
+  })).length;
+  const total = Math.max(run.screening.selected.length, run.cases.length);
+  if (finished < total) return { state: "running", finished };
 
-/** How long `previous` stays on screen before the next event is shown. */
-export function holdAfter(previous: RunEvent | undefined, caseRank: number, caseCount = 5): number {
-  if (!previous) return 0;
-  const { type, data } = previous;
-  if (type === "screening.started") return 300;
-  if (type === "screening.progress") return 150;
-  if (type === "screening.completed") return 2200;
-  if (type.startsWith("run.")) return 100;
-  const later = caseRank > 1 ? 1 : 0;
-  // With more cases each later one is quicker, so ten cases do not take twice as long.
-  const squeeze = later && caseCount > 5 ? Math.max(0.45, 4 / (caseCount - 1)) : 1;
-  if (type === "case.started") return (later ? 300 : 500) * squeeze;
-  if (type === "case.completed") return (later ? 400 : 500) * squeeze;
-  if (type === "agent.started") return (later ? 50 : 250) * squeeze;
-  if (type === "agent.completed") return (HOLD_MS[data.node as string]?.[later] ?? 600) * squeeze;
-  return 100;
+  const states = run.cases.map((c) => stageState(c, index));
+  if (states.includes("error")) return { state: "error", finished };
+  return { state: states.includes("done") ? "done" : "skipped", finished };
 }

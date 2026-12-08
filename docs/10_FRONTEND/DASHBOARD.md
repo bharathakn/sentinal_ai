@@ -57,19 +57,20 @@ Analyst confirmation must be logged with analyst information and timestamp.
 `frontend/`: React 19 + TypeScript + Vite. One light theme (warm paper, serif
 headlines, deep teal) at the project owner's request; fonts are bundled.
 
-Flow: choose a file or the demo dataset → watch the five agents → final
+Flow: choose a file or the demo dataset → follow the five phases → final
 report → resolve each finding.
 
 | Screen | Behaviour |
 |---|---|
 | Landing | Upload (CSV / JSON), demo dataset, how many flagged transactions to investigate, recent runs |
-| Live run | Screening counter and histogram, then one animated scene per agent: Detect, Gather, Trace, Assess, Explain + validator. About 40 seconds for five cases. No speed, skip or replay controls (owner's decision): a run animates once, and reopening it shows its current state; earlier cases and stages are clickable |
+| Live run | Screening counter and histogram, then one progress tracker per run for Detect, Gather, Trace, Assess, and Explain + validator. The tracker highlights one phase at a time and advances when every selected transaction has finished or skipped that phase. Individual cases and agent details are clickable. |
 | Final report | Totals, what drove each finding, a plain-words conclusion, inline analyst decision, Save as PDF |
 | Cases / case | Priority queue; full report with citations, evidence, network, audit trail, pipeline |
 
 Rules for the live view:
-- It is a pure function of the run's event log (`src/lib/run.ts`). Only the
-  pacing is added; each scene shows the agent's actual duration.
+- Progress follows the run's event log (`frontend/src/lib/run.ts`). The final
+  report appears when the completion event arrives. Each case detail shows
+  the agent's actual duration.
 - A template report is never described as a validation failure unless a
   draft was rejected (`fallbackNote`).
 - "Not connected" is never shown as "No record".

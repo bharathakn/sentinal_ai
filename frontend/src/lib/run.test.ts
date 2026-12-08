@@ -3,7 +3,7 @@ import { layoutFlow } from "../components/live/moneyFlowLayout";
 import { providerOutcome } from "../components/live/Scenes";
 import { fileProblem } from "../pages/HomePage";
 import { fallbackNote } from "./format";
-import { deriveRun, holdAfter, stageState, type RunEvent } from "./run";
+import { deriveRun, runStageProgress, stageState, type RunEvent } from "./run";
 import type { NetworkView } from "./types";
 
 let seq = 0;
@@ -22,7 +22,7 @@ const events: RunEvent[] = [
 ];
 
 describe("live run", () => {
-  it("shows only what has been played", () => {
+  it("derives the current screen from the events received", () => {
     expect(deriveRun(events.slice(0, 1)).phase).toBe("waiting");
     const mid = deriveRun(events.slice(0, 3));
     expect([mid.phase, mid.screening.screened, mid.cases.length]).toEqual(["screening", 500, 0]);
@@ -38,9 +38,33 @@ describe("live run", () => {
     expect(stageState(c, 1)).toBe("error");
   });
 
-  it("plays later cases faster than the first", () => {
-    const e = ev("agent.completed", { node: "network_analyser" });
-    expect(holdAfter(e, 2)).toBeLessThan(holdAfter(e, 1));
+  it("waits for selected cases to reach a phase before marking it settled", () => {
+    const log = [
+      ...events.slice(0, 3),
+      ev("screening.completed", { flagged: 2, selected: [{ transaction_id: "T1" }, { transaction_id: "T2" }] }),
+      ...events.slice(4),
+      ev("case.completed", {}, "C1"),
+    ];
+    expect(runStageProgress(deriveRun(log), 4)).toEqual({ state: "running", finished: 1 });
+
+    log.push(ev("case.started", { rank: 2, transaction: { transaction_id: "T2" } }, "C2"));
+    expect(runStageProgress(deriveRun(log), 4)).toEqual({ state: "running", finished: 1 });
+
+    log.push(ev("case.completed", {}, "C2"));
+    expect(runStageProgress(deriveRun(log), 0).state).toBe("done");
+    expect(runStageProgress(deriveRun(log), 1).state).toBe("error");
+    expect(runStageProgress(deriveRun(log), 4).state).toBe("skipped");
+  });
+
+  it("waits for the validator when report generation needs review", () => {
+    const log = [
+      ...events,
+      ev("agent.completed", { node: "explanation_generator", outcome: "ERROR" }, "C1"),
+      ev("agent.started", { node: "output_validator" }, "C1"),
+    ];
+    expect(runStageProgress(deriveRun(log), 4)).toEqual({ state: "running", finished: 0 });
+    log.push(ev("agent.completed", { node: "output_validator", outcome: "OK", view: { status: "COMPLETE" } }, "C1"));
+    expect(runStageProgress(deriveRun(log), 4)).toEqual({ state: "error", finished: 1 });
   });
 });
 
@@ -77,26 +101,5 @@ describe("money flow layout", () => {
     expect(x("S")).toBeLessThan(x("R"));
     expect(x("R")).toBeLessThan(x("D"));
     expect(links).toHaveLength(3);
-  });
-});
-
-describe("pacing", () => {
-  function total(cases: number): number {
-    const nodes = ["anomaly_detector", "evidence_gatherer", "network_analyser", "risk_assessor", "explanation_generator", "output_validator"];
-    const log: [RunEvent, number][] = [[ev("run.queued", {}), 0], [ev("screening.started", {}), 0]];
-    for (let i = 0; i < 20; i++) log.push([ev("screening.progress", {}), 0]);
-    log.push([ev("screening.completed", {}), 0]);
-    for (let rank = 1; rank <= cases; rank++) {
-      log.push([ev("case.started", {}), rank]);
-      for (const node of nodes) log.push([ev("agent.started", { node }), rank], [ev("agent.completed", { node }), rank]);
-      log.push([ev("case.completed", {}), rank]);
-    }
-    return log.reduce((ms, [e, rank]) => ms + holdAfter(e, rank, cases), 0) / 1000;
-  }
-
-  it("shows five cases in about 40 seconds, and ten in not much more", () => {
-    expect(total(5)).toBeGreaterThan(34);
-    expect(total(5)).toBeLessThan(43);
-    expect(total(10)).toBeLessThan(48);
   });
 });

@@ -185,6 +185,8 @@ main { padding-bottom: 56px; }
   border: 1.5px solid var(--c-accent); animation: pulse 1.8s ease-out infinite; }
 .st-running .orb::after { animation-delay: .9s; }
 .st-running em { color: var(--c-accent); }
+.rail-live .st-running .track i { animation: none; }
+.rail-live .st-running .orb::before, .rail-live .st-running .orb::after { content: none; }
 .st-done .orb { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-bg); }
 .st-done em { color: var(--c-ok); }
 .st-error .orb { background: var(--bg-warn); border-color: var(--c-warn); color: var(--c-warn); }
@@ -238,10 +240,6 @@ main { padding-bottom: 56px; }
 .stream-id small { color: var(--c-muted); }
 .stream li .stream-id .lead { color: var(--c-text); font-size: 13px; }
 .lead-tag { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 500; color: var(--c-warn); }
-.theatre-quick { animation-duration: .2s; }
-.theatre-quick .rise, .theatre-quick .pop, .theatre-quick .bar i, .theatre-quick .stamp,
-.theatre-quick .flow-node, .theatre-quick .flow-link, .theatre-quick .coin {
-  animation-duration: .25s !important; animation-delay: 0s !important; }
 .tick { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #9bb8ae; }
 .stream li.hit { background: var(--bg-warn); }
 .hit .tick { background: #cf8f45; }

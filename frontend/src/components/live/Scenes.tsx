@@ -1,6 +1,6 @@
-import { useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { fallbackNote, formatScore, humanize } from "../../lib/format";
-import { QuickMotion, prefersReducedMotion, useCountUp } from "../../lib/motion";
+import { prefersReducedMotion, useCountUp } from "../../lib/motion";
 import type { AnomalyView, CheckView, DraftView, EvidenceProviders, DraftSection, RiskView, Step } from "../../lib/run";
 import type { NetworkView } from "../../lib/types";
 import { Icon } from "../Icons";
@@ -272,7 +272,6 @@ function Typed({ sections }: { sections: DraftSection[] }) {
   const excerpt = useMemo(() => sections.map((s) => ({ title: s.title, lines: s.statements.slice(0, 2) })), [sections]);
   const total = useMemo(() => excerpt.reduce((n, s) => n + s.lines.reduce((m, l) => m + l.text.length, 0), 0), [excerpt]);
   const [chars, setChars] = useState(0);
-  const typingMs = useContext(QuickMotion) ? 350 : REPORT_TYPING_MS;
   useEffect(() => {
     if (prefersReducedMotion()) {
       setChars(total);
@@ -280,12 +279,12 @@ function Typed({ sections }: { sections: DraftSection[] }) {
     }
     const start = performance.now();
     const timer = window.setInterval(() => {
-      const n = Math.round(total * Math.min(1, (performance.now() - start) / typingMs));
+      const n = Math.round(total * Math.min(1, (performance.now() - start) / REPORT_TYPING_MS));
       setChars(n);
       if (n >= total) window.clearInterval(timer);
     }, 30);
     return () => window.clearInterval(timer);
-  }, [total, typingMs]);
+  }, [total]);
 
   let used = 0;
   return (
