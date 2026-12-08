@@ -63,14 +63,14 @@ report → resolve each finding.
 | Screen | Behaviour |
 |---|---|
 | Landing | Upload (CSV / JSON), demo dataset, how many flagged transactions to investigate, recent runs |
-| Live run | Screening counter and histogram, then one progress tracker per run for Detect, Gather, Trace, Assess, and Explain + validator. The tracker highlights one phase at a time and advances when every selected transaction has finished or skipped that phase. Individual cases and agent details are clickable. |
+| Live run | Screening counter and histogram, then one animated scene for each phase: Detect, Gather, Trace, Assess, and Explain + validator. The tracker advances after every selected transaction has finished or skipped the phase and the scene has had time to play. Individual cases and agent details are clickable. |
 | Final report | Totals, what drove each finding, a plain-words conclusion, inline analyst decision, Save as PDF |
 | Cases / case | Priority queue; full report with citations, evidence, network, audit trail, pipeline |
 
 Rules for the live view:
 - Progress follows the run's event log (`frontend/src/lib/run.ts`). The final
-  report appears when the completion event arrives. Each case detail shows
-  the agent's actual duration.
+  report appears after the completion event and the final scene. Each scene
+  shows the agent's actual duration for the transaction on display.
 - A template report is never described as a validation failure unless a
   draft was rejected (`fallbackNote`).
 - "Not connected" is never shown as "No record".

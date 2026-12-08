@@ -185,8 +185,6 @@ main { padding-bottom: 56px; }
   border: 1.5px solid var(--c-accent); animation: pulse 1.8s ease-out infinite; }
 .st-running .orb::after { animation-delay: .9s; }
 .st-running em { color: var(--c-accent); }
-.rail-live .st-running .track i { animation: none; }
-.rail-live .st-running .orb::before, .rail-live .st-running .orb::after { content: none; }
 .st-done .orb { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-bg); }
 .st-done em { color: var(--c-ok); }
 .st-error .orb { background: var(--bg-warn); border-color: var(--c-warn); color: var(--c-warn); }

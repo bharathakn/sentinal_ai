@@ -6,8 +6,8 @@ import { ScreeningScene } from "../components/live/ScreeningScene";
 import { ActionBadge, ErrorNote, Spinner } from "../components/ui";
 import { formatAmount } from "../lib/format";
 import { navigate } from "../lib/router";
-import { STAGES, currentStage, runStageProgress, stageState, type LiveCase, type StageState } from "../lib/run";
-import { useRunProgress } from "../lib/useRunProgress";
+import { STAGES, currentStage, stageState, type LiveCase, type StageState } from "../lib/run";
+import { useRunProgress, useRunScenes } from "../lib/useRunProgress";
 
 const STATE_LABEL: Record<StageState, string> = {
   idle: "Waiting", running: "Working", done: "Done", error: "Needs review", skipped: "Skipped",
@@ -15,12 +15,13 @@ const STATE_LABEL: Record<StageState, string> = {
 
 export function RunPage({ runId }: { runId: string }) {
   const { run, error, failed } = useRunProgress(runId);
-  // What the analyst clicked; null shows progress for the whole run.
+  const { stage: liveStage, states: liveStates } = useRunScenes(runId, run, failed);
+  // What the analyst clicked; null follows the run's scenes.
   const [pick, setPick] = useState<{ caseId: string; stage: number | null; fromReport: boolean } | null>(null);
 
   const { phase, screening, cases } = run;
   const live = cases.at(-1);
-  const complete = phase === "complete";
+  const complete = phase === "complete" && liveStage === null;
   const active = pick && (!complete || pick.fromReport) ? cases.find((c) => c.id === pick.caseId) : undefined;
   const showReport = complete && !active;
 
@@ -42,21 +43,21 @@ export function RunPage({ runId }: { runId: string }) {
     );
   }
 
-  const progress = phase === "investigating" && !active ? STAGES.map((_, i) => runStageProgress(run, i)) : [];
-  const pendingStage = progress.findIndex(({ state }) => state === "running");
   const states: StageState[] = STAGES.map((_, i) =>
     showReport ? (cases.length ? "done" : i === 0 ? "done" : "skipped")
       : active ? stageState(active, i)
       : phase === "waiting" ? "idle"
       : phase === "screening" ? (i === 0 ? "running" : "idle")
-      : pendingStage !== -1 && i > pendingStage ? "idle"
-      : progress[i].state);
-  const stage = active ? (pick?.stage ?? currentStage(active)) : phase === "investigating" ? pendingStage : 0;
+      : liveStage !== null && i > liveStage ? "idle"
+      : liveStates[i]);
+  const stage = active ? (pick?.stage ?? currentStage(active)) : liveStage;
+  const sceneCase = active ?? (stage === null ? undefined
+    : cases.find((c) => stageState(c, stage) !== "skipped") ?? cases[0]);
 
   const title = phase === "waiting" ? "Waking the agents…"
     : phase === "screening"
       ? screening.done ? "Found the ones worth investigating." : `Screening ${screening.total.toLocaleString("en-IN")} transactions…`
-      : stage === -1 ? "Preparing the final report…"
+      : stage === null ? "Preparing the final report…"
       : `${STAGES[stage].verb}${states[stage] === "running" ? "…" : "."}`;
 
   return (
@@ -79,11 +80,11 @@ export function RunPage({ runId }: { runId: string }) {
         </div>
       </div>
 
-      {!showReport && <h1 className="headline run-title" key={active ? title : undefined}>{title}</h1>}
+      {!showReport && <h1 className="headline run-title" key={title}>{title}</h1>}
 
-      <ol className={`rail ${showReport ? "rail-small no-print" : active ? "" : "rail-live"}`} aria-label="The five agents">
+      <ol className={`rail ${showReport ? "rail-small no-print" : ""}`} aria-label="The five agents">
         {STAGES.map((s, i) => {
-          const detailCase = active ?? (stageState(live, i) !== "idle" ? live : cases.find((c) => stageState(c, i) !== "idle"));
+          const detailCase = sceneCase ?? live;
           const focused = !showReport && i === stage;
           return (
             <li key={s.name} className={`station st-${states[i]} ${focused ? "st-focus" : ""}`}>
@@ -116,7 +117,7 @@ export function RunPage({ runId }: { runId: string }) {
               const c = cases.find((x) => x.rank === i + 1);
               return (
                 <button key={tx.transaction_id} disabled={!c}
-                        className={`strip-card ${c?.id === (active ?? live).id ? "strip-active" : ""} ${c ? "" : "strip-waiting"}`}
+                        className={`strip-card ${c?.id === (sceneCase ?? live).id ? "strip-active" : ""} ${c ? "" : "strip-waiting"}`}
                         onClick={() => c && inspect(c, null)}>
                   <span title={tx.lead ?? undefined}>{tx.lead ?? `Case ${i + 1}`}</span>
                   <strong>{formatAmount(tx.amount, tx.currency)}</strong>
@@ -125,28 +126,22 @@ export function RunPage({ runId }: { runId: string }) {
               );
             })}
           </div>
-          {active ? (
-            <section className="theatre" key={`${active.id}-${stage}`}>
+          {sceneCase && stage !== null && (
+            <section className="theatre" key={`${sceneCase.id}-${stage}`}>
               <header className="theatre-head">
                 <span className="numeral">{stage + 1}</span>
                 <div>
                   <strong>{STAGES[stage].agent}</strong>
-                  <small>{active.tx.transaction_id} · {active.tx.sender} → {active.tx.receiver}</small>
+                  <small>{sceneCase.tx.transaction_id} · {sceneCase.tx.sender} → {sceneCase.tx.receiver}</small>
                 </div>
-                <AgentTime c={active} stage={stage} />
+                <AgentTime c={sceneCase} stage={stage} />
               </header>
-              <Scene c={active} stage={stage} />
+              <Scene c={sceneCase} stage={stage} />
             </section>
-          ) : (
-            <p className="fineprint centred" role="status">
-              {pendingStage === -1
-                ? "All five phases finished. Preparing the report."
-                : `${progress[pendingStage].finished} of ${screening.selected.length} selected transactions through this phase`}
-            </p>
           )}
         </>
       )}
-      {!complete && (phase === "screening" || active) && (
+      {!complete && (phase === "screening" || sceneCase) && (
         <p className="fineprint centred">Live results from each agent</p>
       )}
     </div>
